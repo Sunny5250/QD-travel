@@ -5503,8 +5503,8 @@ window.addEventListener('storage',e=>{
 function stopIcon(tag) {
   if (['高铁','交通','地铁','候车','接驳'].includes(tag)) return 'train';
   if (['美食','早餐','取餐','午餐','晚餐','咖啡'].includes(tag)) return 'meal';
-  if (['市集','夜市'].includes(tag)) return 'basket';
-  if (tag==='住宿') return 'bed';
+  if (['市集','早市','夜市'].includes(tag)) return 'basket';
+  if (['住宿','按摩','放松'].includes(tag)) return 'bed';
   if (tag==='日落') return 'sun';
   if (tag==='看海') return 'gull';
   if (tag==='拍照') return 'camera';
@@ -5569,11 +5569,15 @@ function transferLine(l){
 
 function renderPace() {
   const d=days[st.day];
-  $('planLabel').textContent=['周五晚餐','周六下午','周日晚餐'][st.day];
+  const hasAlts=plans[st.day].length>=2;
+  $('planLabel').textContent=['周五方案','周六方案','周日方案'][st.day];
   const planItems=plans[st.day].map((p,i)=>({value:String(i),label:p.tab||p.name}));
-  choiceButtons($('planTabs'),planItems,i=>choosePlan(st.day,i,st.day===1?null:'supper',-1,{from:'planTabs'}),pickedPlans[st.day],{kind:'segmented',size:'sm',role:'group',itemRole:'button'});
-  choiceButtons($('mapPlans'),planItems,i=>choosePlan(st.day,i,st.day===1?null:'supper',-1,{from:'mapPlans'}),pickedPlans[st.day],{kind:'segmented',size:'sm',role:'group',itemRole:'button'});
-  $('planTabs').parentElement.hidden=plans[st.day].length<2;
+  $('planTabs').parentElement.hidden=!hasAlts;
+  $('mapPlans').hidden=!hasAlts;
+  if(hasAlts){
+    choiceButtons($('planTabs'),planItems,i=>choosePlan(st.day,i,st.day===1?null:'supper',-1,{from:'planTabs'}),pickedPlans[st.day],{kind:'segmented',size:'sm',role:'group',itemRole:'button'});
+    choiceButtons($('mapPlans'),planItems,i=>choosePlan(st.day,i,st.day===1?null:'supper',-1,{from:'mapPlans'}),pickedPlans[st.day],{kind:'segmented',size:'sm',role:'group',itemRole:'button'});
+  }
   $('paceNote').textContent=d.pace;
   renderDoneBar();
   syncPeekSummary();
@@ -5973,9 +5977,21 @@ function offsetsForDay(visits){
   const hong=[xmax+42+dx*.12,ymax+48+Math.min(58,dy*.16)];
   const positions={hong};
   if(visits.some(v=>v.id==='shore')&&visits.some(v=>v.id===hotel.id)){
-    // Keep seaside photo spot cleanly separated from adjacent hotel on Sunday without screen-space jumping
+    // Keep seaside photo spot cleanly separated from adjacent hotel without screen-space jumping
     const h=places[hotel.id].w;
     positions.shore=[h[0]+68,h[1]+24];
+  }
+  if(visits.some(v=>v.id==='yonghong')&&visits.some(v=>v.id==='fuqiao')){
+    // Separate adjacent Minjiang Rd & Yunxiao Rd stops cleanly in world space
+    const y=places.yonghong.w;
+    positions.yonghong=[y[0]+18,y[1]-26];
+    positions.fuqiao=[y[0]-22,y[1]+30];
+  }
+  if(visits.some(v=>v.id==='sailing')&&visits.some(v=>v.id==='denganchuan')){
+    // Keep Fushan Bay marina & seaside restaurant cleanly separated on overview zoom
+    const s=places.sailing.w;
+    positions.sailing=[s[0]-10,s[1]+16];
+    positions.denganchuan=[s[0]+28,s[1]-26];
   }
   if(visits.some(v=>v.id==='north')){
     const anchor=[xmax+24,ymin-82], station=places.north.w;
@@ -6523,8 +6539,8 @@ function buildPins() {
     const item=match||entries.find(v=>v.part==='main')||entries[0];
     const allDone=entries.some(v=>v.part==='main')&&entries.filter(v=>v.part==='main').every(v=>isStopDone(st.day,days[st.day].stations[v.i].key));
     const name=places[item.id].n,b=document.createElement('button');
-    let text=ids.length?ids.join('/') : String(item.i+1);
-    if(st.day===1&&group.id===days[1].start)text='起/返';
+    let text=ids.length?ids.join('/') : (entries.every(v=>v.part==='start')?'起':String(item.i+1));
+    if(group.id===days[st.day].start&&entries.some(v=>v.part==='main'))text='起/返';
     if(match&&match.alt>=0)text='备'+optionLetter(match.alt);
     b.type='button';b.textContent=text;
     b.className='pin'+(inShanghai(group.id)?' offscale':'')+(match?' sel':'')+(allDone?' done':'')+(text.length>1?' multi':'')+(match&&match.alt>=0?' alt':'');
@@ -6592,13 +6608,14 @@ function labels(positions,blocked,pal) {
   }
   const priority=({pin})=>inShanghai(pin.id)||pin.id==='north'?0:pin.active?1:['qd','pier','market','qinyu','bad',hotel.id].includes(pin.id)?2:3;
   // Deterministic preferred label side per place so labels stay calm on pan/zoom
-  const prefSide={market:'top',orange:'bottom',dumpling:'top',pier:'right',small:'right',qinyu:'right',meda:'left',shore:'right',church:'right',yipin:'left',lv:'right',niu:'right',de:'right'};
+  const prefSide={market:'left',orange:'bottom',dumpling:'top',pier:'right',small:'right',qinyu:'bottom',meda:'left',shore:'right',church:'top',hill:'top',longjiang:'left',uni:'right',yonghong:'top',fuqiao:'bottom',haibo:'top',bad:'left',bath:'bottom',taiping:'bottom',mixc:'top',may4:'left',sailing:'bottom',denganchuan:'right',yipin:'left',lv:'right',niu:'right',de:'right'};
   for(const p of positions.slice().sort((a,b)=>priority(a)-priority(b))){
     if(inShanghai(p.pin.id)||p.pin.id==='north') {
       const title=p.pin.name,caption=inShanghai(p.pin.id)?'沪青段缩距':'北站片区缩距';
       ctx.font='600 11px -apple-system, "PingFang SC", system-ui, sans-serif';
       const sw=Math.max(ctx.measureText(title).width,64)+14,sh=34;
-      const rx=p.pin.id==='north'?p.box.x-sw-6:p.box.x+p.box.w+6;
+      const preferLeft=p.pin.id==='north'||(p.box.x+p.box.w+6+sw>width-66);
+      const rx=preferLeft?p.box.x-sw-6:p.box.x+p.box.w+6;
       const rect={x:rx,y:p.y-sh/2,w:sw,h:sh};
       ctx.save();ctx.beginPath();
       if(typeof ctx.roundRect==='function')ctx.roundRect(rect.x,rect.y,sw,sh,8);
@@ -6797,7 +6814,7 @@ function updateChecks() {
 }
 $('seaChecks').innerHTML=trip.seafood.map(([name,qty,prep],i)=>'<label class="check-row"><input type="checkbox" data-sea="'+i+'"'+(checks.has(i)?' checked':'')+'><span><strong>'+esc(name)+'</strong><small>'+esc(prep)+'</small></span><em>'+esc(qty)+'</em></label>').join('');
 $('seaChecks').onchange=e=>{const i=Number(e.target.dataset.sea);if(e.target.checked)checks.add(i);else checks.delete(i);updateChecks()};
-$('seaMap').onclick=()=>select(1,2,-1,{from:'meal'});
+$('seaMap').onclick=()=>choosePlan(1,pickedPlans[1],'market',-1,{from:'meal'});
 $('foodSources').onclick=()=>{switchTab('refs');$('research').open=true;$('research').scrollIntoView({block:'start'})};
 
 /* Travel: Information-first Boarding-pass Tickets & Hotel Pass */
