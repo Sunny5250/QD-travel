@@ -5552,7 +5552,7 @@ const modeNames={car:'四人打车',walk:'步行',inside:'市场内步行',metro
 const modeShort={car:'打车',walk:'步行',inside:'场内步行',metro:'地铁'};
 function legNav(l) {
   if(!l||l.mode==='inside')return '';
-  const pos=id=>places[id].gcj.join(',')+','+places[id].n;
+  const pos=id=>places[id].gcj.join(',')+','+(places[id].navName||places[id].n);
   const params=new URLSearchParams({from:pos(l.a),to:pos(l.b),mode:{car:'car',walk:'walk',metro:'bus'}[l.mode],src:'QingdaoWeekendGuide',callnative:'0'});
   return 'https://uri.amap.com/navigation?'+params;
 }
