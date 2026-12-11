@@ -5211,6 +5211,9 @@ function icon(name) {
 function esc(v) {
   return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
+function paragraphs(text) {
+  return String(text||'').split(/\n+/).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join('');
+}
 function ext(label,url) {
   return '<a href="'+esc(url)+'" target="_blank" rel="noopener">'+esc(label)+'</a>';
 }
@@ -5660,12 +5663,11 @@ function renderTimeline() {
         const fromXhs=e.meal.url.includes('xiaohongshu.com');
         mealNote='<p class="supper-evidence">'+esc(e.meal.desc)+' '+ext(fromXhs?'小红书原帖 ↗':'食客点评 ↗',e.meal.url)+'</p>';
       }
-      body='<div class="stop-body"><div class="stop-actions">'+actions+'</div>'+railBadge+detail+'<p class="stop-copy">'+esc(activeAlt?activeAlt.desc:e.main)+'</p>'+mealNote+pointChoices(i)+'<details class="options"'+(st.alt>=0?' open':'')+'><summary>'+e.opts.length+' 个备选方案 ▾</summary><div class="opts">'+options+'</div>'+(st.alt>=0?'<button type="button" class="return-main" data-main>返回主线位置</button>':'')+'</details></div>';
+      body='<div class="stop-body"><div class="stop-actions">'+actions+'</div>'+railBadge+detail+'<div class="stop-copy">'+paragraphs(activeAlt?activeAlt.desc:e.main)+'</div>'+mealNote+pointChoices(i)+'<details class="options"'+(st.alt>=0?' open':'')+'><summary>'+e.opts.length+' 个备选方案 ▾</summary><div class="opts">'+options+'</div>'+(st.alt>=0?'<button type="button" class="return-main" data-main>返回主线位置</button>':'')+'</details></div>';
     }
 
-    const subtitle=e.rail
-      ?(e.rail.num+' · '+(e.rail.car||'')+' · 检票口 '+(e.rail.gate||''))
-      :(pl.n+(pl.a&&!pl.n.includes(pl.a.slice(0,4))?' · '+pl.a.split('，')[0]:''));
+    const locText=pl.a||pl.n;
+    const noteText=e.note||(e.rail?(e.rail.num+' · '+(e.rail.car||'')+' · 检票口 '+(e.rail.gate||'')):'');
     return (open&&st.alt>=0?'':transferLine(e.leg))
       +'<article class="stop'+(open?' is-open':'')+(isSel?' is-selected':'')+(done?' is-done':'')+(isNext?' is-next':'')+'" data-card="'+i+'">'
       +'<div class="stop-row">'
@@ -5674,7 +5676,8 @@ function renderTimeline() {
       +'<button type="button" class="stop-head" data-stop="'+i+'" aria-expanded="'+open+'"'+(isSel?' aria-current="step"':'')+'>'
       +'<span class="stop-main">'
       +'<span class="stop-title-row"><span class="stop-title">'+esc(e.title)+'</span><span class="stop-tag">'+esc(e.tag)+'</span>'+(isNext?'<span class="next-pill">下一站</span>':'')+(done?'<span class="done-pill">已到</span>':'')+'</span>'
-      +'<span class="stop-place">'+esc(subtitle)+'</span>'
+      +'<span class="stop-loc">'+icon('pin')+'<span>'+esc(locText)+'</span></span>'
+      +(noteText?'<span class="stop-note">'+esc(noteText)+'</span>':'')
       +'</span>'
       +'<span class="stop-chev" aria-hidden="true"></span></button>'
       +'<a class="stop-quick-nav" href="'+esc(directNav)+'" target="_blank" rel="noopener" aria-label="导航至 '+esc(pl.n)+'" title="高德导航">'+icon('direction')+'</a>'
@@ -5799,7 +5802,13 @@ function renderCurrent() {
   $('mapWhen').textContent=(st.idx+1)+' / '+total+' · '+timing;
   $('currentIcon').innerHTML=icon(stopIcon(e.tag));
   $('mapTitle').textContent=p.n;
-  $('mapAddress').textContent=p.a;
+  $('mapAddress').innerHTML=icon('pin')+'<span>'+esc(p.a)+'</span>';
+  const noteEl=$('mapNote');
+  if(noteEl){
+    const noteText=st.alt<0?(e.note||''):'';
+    noteEl.textContent=noteText;
+    noteEl.hidden=!noteText;
+  }
   $('mapCopyAddr').dataset.copy=p.n+'｜'+p.a;
 
   let detail=e.rail?railInfo(e.rail):'';
@@ -5844,7 +5853,7 @@ function renderCurrent() {
   same.hidden=group.length<2;
 
   // Full place details inside the floating sheet
-  $('placeMainText').textContent=opt?opt.desc:e.main;
+  $('placeMainText').innerHTML=paragraphs(opt?opt.desc:e.main);
   const evEl=$('placeMealEvidence');
   if((e.key==='supper'||e.key==='lunch')&&e.meal&&st.alt<0){
     const fromXhs=e.meal.url.includes('xiaohongshu.com');
@@ -6796,7 +6805,7 @@ function mealRows() {
 function renderMeals() {
   const meals=mealRows();
   $('mealList').innerHTML=meals.map((m,i)=>
-    '<div class="meal-item"><button type="button" class="meal" data-meal="'+i+'" aria-expanded="'+(st.meal===i)+'"><time>'+esc(m.when)+'</time><strong>'+esc(m.name)+'</strong><b>'+(m.amount?'¥'+m.amount:'房含')+'</b>'+icon('chevron')+'</button>'+
+    '<div class="meal-item"><button type="button" class="meal" data-meal="'+i+'" aria-expanded="'+(st.meal===i)+'"><time>'+esc(m.when)+'</time><span class="meal-name"><strong>'+esc(m.name)+'</strong>'+(m.sub?'<small>'+esc(m.sub)+'</small>':'')+'</span><b>'+(m.amount?'¥'+m.amount:'房含')+'</b>'+icon('chevron')+'</button>'+
     (st.meal===i?'<div class="meal-detail"><p>'+esc(m.desc)+'</p><div class="meal-detail-links"><button type="button" data-mealmap="'+i+'">在地图查看</button>'+ext(m.url.includes('xiaohongshu.com')?'小红书原帖评论 ↗':'门店信息 ↗',m.url)+'</div></div>':'')+'</div>').join('');
   const total=meals.reduce((sum,m)=>sum+m.amount,0);
   $('foodSum').textContent=money(total);
@@ -6841,7 +6850,7 @@ function renderHotel(){
     +(hotel.room?'<p class="hotel-room-sub">'+esc(hotel.room)+'</p>':'')+'</div>'
     +'<dl class="hotel-facts">'
     +'<div class="hotel-fact"><dt>地址</dt><dd><a class="fact-link" href="'+esc(hp.nav)+'" target="_blank" rel="noopener">市南区'+esc(hotel.address)+' ↗</a></dd></div>'
-    +'<div class="hotel-fact"><dt>入离店</dt><dd>'+esc(hotel.checkin||'12.11 14:00 后入住')+' · '+esc(hotel.checkout||'12.13 14:00 前退房')+'</dd></div>'
+    +'<div class="hotel-fact"><dt>入离店</dt><dd>'+esc(hotel.checkin||'12.11 14:00 入住')+' – '+esc(hotel.checkout||'12.13 14:00 退房')+'</dd></div>'
     +'<div class="hotel-fact"><dt>前台/早餐</dt><dd><a class="fact-link" href="tel:'+esc(hotel.phone)+'">'+esc(hotel.phone)+'</a> · 另购 ¥'+esc(hotel.breakfast)+'/人</dd></div>'
     +(hotel.cancel?'<div class="hotel-fact"><dt>取消政策</dt><dd>'+esc(hotel.cancel)+'</dd></div>':'')
     +'</dl>';
